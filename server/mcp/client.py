@@ -7,7 +7,7 @@ import logging
 from contextlib import AsyncExitStack
 from typing import Any
 
-from mcp.client.sse import sse_client
+from mcp.client.streamable_http import streamable_http_client
 
 from mcp import ClientSession
 
@@ -46,10 +46,13 @@ class McpServerClient:
                 logger.error(f"No URL configured for MCP server '{self.server_config['name']}'")
                 return False
 
-            sse_transport = await self.exit_stack.enter_async_context(sse_client(url))
+            # Streamable HTTP transport (the current MCP standard). The legacy
+            # SSE transport (mcp.client.sse) cannot talk to servers that only
+            # implement streamable HTTP, which is what modern MCP servers expose.
+            streams = await self.exit_stack.enter_async_context(streamable_http_client(url))
 
             self.session = await self.exit_stack.enter_async_context(
-                ClientSession(sse_transport[0], sse_transport[1])
+                ClientSession(streams[0], streams[1])
             )
 
             # Initialize and capture server info
